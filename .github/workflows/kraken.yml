@@ -136,7 +136,7 @@ jobs:
         run: |
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
           if [ -f job/Dockerfile ]; then
-            echo "Dockerfile du dépôt de job (FROM ghcr.io/<groupe>/kraken-$TYPE)"
+            echo "Dockerfile du dépôt de job : $(head -1 job/Dockerfile)"
             echo "file=job/Dockerfile" >> "$GITHUB_OUTPUT"
           else
             echo "Pas de Dockerfile : images/$TYPE/Dockerfile.standalone"
