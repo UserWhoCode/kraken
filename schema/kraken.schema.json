@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kraken.yml",
+  "description": "Manifeste d'un dépôt de job Kraken : comment le job est planifié.",
+  "type": "object",
+  "required": ["schedule"],
+  "additionalProperties": false,
+  "properties": {
+    "schedule": {
+      "description": "Cron à 5 champs (minute heure jour mois jour-semaine) ou preset @daily…",
+      "type": "string",
+      "pattern": "^(@(once|hourly|daily|weekly|monthly|yearly)|[0-9*/,-]+( [0-9*/,-]+){4})$"
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "default": 0
+    },
+    "retry_delay_minutes": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 1440,
+      "default": 5
+    },
+    "timeout_minutes": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 1440,
+      "default": 60
+    },
+    "env": {
+      "description": "Variables d'environnement du conteneur, valeurs NON secrètes uniquement.",
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "default": {}
+    }
+  }
+}
