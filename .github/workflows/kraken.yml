@@ -14,33 +14,100 @@ on:
         value: ${{ jobs.build-push.outputs.kraken_sha }}
 
 jobs:
+  # detect -> manifeste -> lint -> tests, dans un seul job : c'est le check exigé par le ruleset.
   lint-test:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      type: ${{ steps.detect.outputs.type }}
+    defaults:
+      run:
+        working-directory: job
     steps:
-      - uses: actions/checkout@v7
+      - name: Dépôt de job
+        uses: actions/checkout@v7
+        with:
+          path: job
+      - name: Kraken repo (scripts), à la version du workflow appelé
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/kraken
+          ref: ${{ job.workflow_sha }}
+          path: kraken
+      - name: Detect
+        id: detect
+        run: |
+          TYPE=$(../kraken/scripts/detect.sh)
+          echo "Type détecté : $TYPE"
+          echo "type=$TYPE" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check .
-      - name: Tests unitaires du job
-        run: pytest -q -m "not quality" --junitxml=reports/junit-unit.xml --cov=app
-      - name: Porte qualité (pytest -m quality)
-        run: pytest -q -m quality --junitxml=reports/junit-quality.xml --cov=app --cov-append --cov-report=xml
-      - uses: actions/upload-artifact@v7
+          cache-dependency-path: |
+            kraken/.github/workflows/kraken.yml
+            job/requirements*.txt
+      - name: Dépendances (requirements-dev.txt s'il existe)
+        env:
+          TYPE: ${{ steps.detect.outputs.type }}
+        run: |
+          pip install pyyaml==6.0.3 jsonschema==4.25.1
+          if [ -f requirements-dev.txt ]; then
+            pip install -r requirements-dev.txt
+          elif [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+          case "$TYPE" in
+            python) pip install pytest ruff ;;
+            dbt) pip install dbt-duckdb==1.11.1 sqlfluff==4.5.0 ;;
+            notebook) pip install papermill==2.7.0 ipykernel==7.4.0 nbqa==1.10.0 ruff ;;
+          esac
+      - name: Manifeste (schema/kraken.schema.json)
+        run: |
+          if [ ! -f kraken.yml ]; then echo "Pas de kraken.yml : rien à valider, pas de déploiement"; exit 0; fi
+          python ../kraken/scripts/validate_manifest.py kraken.yml
+
+      - name: Lint python (ruff)
+        if: steps.detect.outputs.type == 'python'
+        run: ruff check .
+      - name: Tests python (pytest)
+        if: steps.detect.outputs.type == 'python'
+        run: python -m pytest -q --ignore=tests/test_quality.py --junitxml=reports/junit-unit.xml
+      - name: Porte qualité (si le dépôt de job en a une)
+        if: steps.detect.outputs.type == 'python'
+        run: |
+          if [ ! -f tests/test_quality.py ]; then echo "Pas de porte qualité"; exit 0; fi
+          python -m pytest -q tests/test_quality.py --junitxml=reports/junit-quality.xml
+
+      - name: Lint dbt (sqlfluff)
+        if: steps.detect.outputs.type == 'dbt'
+        run: |
+          if [ -f .sqlfluff ]; then sqlfluff lint models; else sqlfluff lint models --dialect duckdb; fi
+      - name: Tests dbt (dbt build = run + test)
+        if: steps.detect.outputs.type == 'dbt'
+        env:
+          DBT_PROFILES_DIR: .
+        run: dbt build
+
+      - name: Lint notebook (nbqa ruff)
+        if: steps.detect.outputs.type == 'notebook'
+        run: nbqa ruff main.ipynb
+      - name: Tests notebook (papermill, smoke run)
+        if: steps.detect.outputs.type == 'notebook'
+        run: |
+          mkdir -p reports
+          papermill main.ipynb reports/main.out.ipynb
+
+      - name: Rapports de tests (JUnit, artefacts dbt, notebook exécuté)
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-report
-          path: reports/
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: coverage-report
-          path: coverage.xml
+          path: |
+            job/reports/
+            job/target/run_results.json
+            job/target/manifest.json
 
   build-push:
     needs: lint-test
@@ -52,9 +119,32 @@ jobs:
       digest: ${{ steps.build.outputs.digest }}
       kraken_sha: ${{ job.workflow_sha }}
     steps:
-      - uses: actions/checkout@v7
-      - name: Nom d'image en minuscules (GHCR l'exige)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Dépôt de job
+        uses: actions/checkout@v7
+        with:
+          path: job
+      - name: Kraken repo (images), à la version du workflow appelé
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/kraken
+          ref: ${{ job.workflow_sha }}
+          path: kraken
+      - name: Dockerfile à construire
+        id: dockerfile
+        env:
+          TYPE: ${{ needs.lint-test.outputs.type }}
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          if [ -f job/Dockerfile ]; then
+            echo "Dockerfile du dépôt de job (FROM ghcr.io/<groupe>/kraken-$TYPE)"
+            echo "file=job/Dockerfile" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pas de Dockerfile : images/$TYPE/Dockerfile.standalone"
+            echo "file=kraken/images/$TYPE/Dockerfile.standalone" >> "$GITHUB_OUTPUT"
+          fi
+          # Image propre : sans .git, tests, rapports… si le job n'a pas son propre .dockerignore
+          [ -f job/.dockerignore ] || cp kraken/images/dockerignore job/.dockerignore
+      - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         if: github.ref == 'refs/heads/main'
         with:
@@ -64,12 +154,15 @@ jobs:
       - id: build
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: job
+          file: ${{ steps.dockerfile.outputs.file }}
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   deploy-dev:
     needs: build-push
