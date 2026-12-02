@@ -1,0 +1,49 @@
+name: images
+
+# CI du dépôt kraken : construit les images de base des 3 types,
+# et les publie sur GHCR seulement depuis main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.14.3
+      - run: ruff check scripts
+
+  base:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        type: [python, dbt, notebook]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Nom d'image en minuscules (GHCR l'exige)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kraken-${{ matrix.type }}" >> "$GITHUB_ENV"
+      - name: Construire l'image de base seule, sans contexte
+        run: |
+          docker build -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" \
+            --label org.opencontainers.image.revision=$GITHUB_SHA \
+            --label org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY \
+            - < images/${{ matrix.type }}/Dockerfile.base
+      - uses: docker/login-action@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publier sur GHCR
+        if: github.ref == 'refs/heads/main'
+        run: docker push --all-tags "$IMAGE"

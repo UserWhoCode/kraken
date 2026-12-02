@@ -1,0 +1,15 @@
+FROM python:3.12-slim
+
+RUN useradd --create-home app
+WORKDIR /app
+RUN chown app /app
+
+RUN pip install --no-cache-dir --no-compile papermill==2.7.0 ipykernel==7.4.0
+
+# Exécuté au build du dépôt de job qui fait FROM ghcr.io/<groupe>/kraken-notebook
+ONBUILD COPY requirements.tx[t] main.ipynb ./
+ONBUILD RUN if [ -f requirements.txt ]; then pip install --no-cache-dir --no-compile -r requirements.txt; fi
+ONBUILD COPY --chown=app . .
+ONBUILD USER app
+
+CMD ["papermill", "main.ipynb", "main.out.ipynb"]
