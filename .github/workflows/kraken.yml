@@ -59,9 +59,9 @@ jobs:
             pip install -r requirements.txt
           fi
           case "$TYPE" in
-            python) pip install pytest ruff ;;
+            python) pip install pytest==8.4.2 ruff==0.14.3 ;;
             dbt) pip install dbt-duckdb==1.11.1 sqlfluff==4.5.0 ;;
-            notebook) pip install papermill==2.7.0 ipykernel==7.4.0 nbqa==1.10.0 ruff ;;
+            notebook) pip install papermill==2.7.0 ipykernel==7.4.0 nbqa==1.10.0 ruff==0.14.3 ;;
           esac
       - name: Manifeste (schema/kraken.schema.json)
         run: |
