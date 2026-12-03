@@ -93,7 +93,7 @@ Validé dès la PR par `scripts/validate_manifest.py` contre `schema/kraken.sche
 | Événement | Ce qui tourne |
 |---|---|
 | PR sur un dépôt de job | lint-test, build (sans push) |
-| push sur `main` d'un dépôt de job | tout le pipeline, puis `deploy-prod` en attente d'approbation |
+| push sur `main` d'un dépôt de job | tout le pipeline jusqu'à `deploy-dev` ; pour kraken-bootstrap, `deploy-prod` attend ensuite l'approbation |
 | push / PR sur `kraken` | `images.yml` : lint des scripts, build des 3 images de base (push depuis `main`) |
 | toutes les 30 s | git-sync tire `deployments` dans Airflow |
 | `schedule` du manifeste | Airflow lance le conteneur du job |
@@ -112,3 +112,10 @@ Exemples :
 - notebook (velos-notebook, PR #1) : https://github.com/UserWhoCode/velos-notebook/actions/runs/47000136665
 - PR bloquée par la porte qualité (doublon de station_id) : https://github.com/UserWhoCode/kraken-bootstrap/pull/13
 - liste des runs : https://github.com/UserWhoCode/kraken-bootstrap/actions
+
+Dépôts d'exemple de l'enseignant (`kraken-sample-*`), branchés avec `scripts/demo.sh` :
+- test cassé, PR approuvée et bloquée : https://github.com/UserWhoCode/kraken-sample-python-broken-test/pull/1
+- manifeste invalide, PR approuvée et bloquée : https://github.com/UserWhoCode/kraken-sample-python-broken-manifest/pull/1
+- deux types, PR approuvée et bloquée : https://github.com/UserWhoCode/kraken-sample-two-types/pull/1
+- rollback sur `kraken-sample-python` : PR du `schedule` https://github.com/UserWhoCode/kraken-sample-python/pull/2 et sa PR de revert https://github.com/UserWhoCode/kraken-sample-python/pull/3
+- dépôts avec un `Dockerfile` d'une ligne (`FROM ghcr.io/userwhocode/kraken-<type>`) : `kraken-sample-python-dockerfile`, `kraken-sample-dbt-dockerfile`, `kraken-sample-notebook-dockerfile`
