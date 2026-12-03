@@ -110,5 +110,5 @@ Exemples :
 - python (kraken-bootstrap, revert du Lab 4) : https://github.com/UserWhoCode/kraken-bootstrap/actions/runs/46890225183
 - dbt (velos-dbt, PR #1) : https://github.com/UserWhoCode/velos-dbt/actions/runs/47000095103
 - notebook (velos-notebook, PR #1) : https://github.com/UserWhoCode/velos-notebook/actions/runs/47000136665
-- PR bloquée par la porte qualité (doublon) : https://github.com/UserWhoCode/kraken-bootstrap/pull/9
+- PR bloquée par la porte qualité (doublon de station_id) : https://github.com/UserWhoCode/kraken-bootstrap/pull/13
 - liste des runs : https://github.com/UserWhoCode/kraken-bootstrap/actions
