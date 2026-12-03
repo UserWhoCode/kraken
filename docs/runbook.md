@@ -34,6 +34,7 @@ git-sync tire le dépôt `deployments` toutes les 30 s : un nouveau DAG apparaî
 3. Ajouter un `kraken.yml` pour être déployé (sinon : build seul, pas de DAG).
 4. Secret `KRAKEN_DEPLOY_KEY` : la clé privée d'une deploy key **avec écriture** sur `deployments`.
 5. Ruleset sur `main` : PR obligatoire, 1 review, checks `kraken / lint-test` et `kraken / build-push`.
+   Inviter les autres membres du groupe en écriture, sinon ils ne peuvent pas approuver.
 6. Rien à faire pour GHCR : le paquet est lié au dépôt public et devient public lui aussi, Airflow peut tirer l'image sans login.
 7. Optionnel : un `Dockerfile` d'une ligne `FROM ghcr.io/userwhocode/kraken-<type>` pour utiliser l'image de base.
 

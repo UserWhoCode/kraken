@@ -41,6 +41,12 @@ gh api -X POST "repos/$OWNER/$NAME/rulesets" --input - > /dev/null <<'EOF'
 EOF
 echo "Ruleset protect-main créé (PR, 1 review, CI verte)"
 
+# Les autres membres du groupe doivent être collaborateurs pour pouvoir approuver la PR
+for membre in ArthurMns C4rpz; do
+  gh api -X PUT "repos/$OWNER/$NAME/collaborators/$membre" -f permission=push > /dev/null
+done
+echo "ArthurMns et C4rpz invités : accepter sur https://github.com/$OWNER/$NAME/invitations"
+
 WORK=$(mktemp -d)
 gh repo clone "$OWNER/$NAME" "$WORK" -- -q
 cd "$WORK"
