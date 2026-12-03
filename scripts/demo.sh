@@ -18,6 +18,7 @@ echo "Type détecté en local : ${TYPE:-aucun ou plusieurs (la CI sera rouge à 
 gh repo create "$OWNER/$NAME" --public --add-readme
 gh secret set KRAKEN_DEPLOY_KEY -R "$OWNER/$NAME" < "$KEY"
 
+# Tous les jobs de la PR sont requis (un job sauté compte comme réussi, donc ça ne bloque pas une PR saine)
 gh api -X POST "repos/$OWNER/$NAME/rulesets" --input - > /dev/null <<'EOF'
 {
   "name": "protect-main",
@@ -35,7 +36,10 @@ gh api -X POST "repos/$OWNER/$NAME/rulesets" --input - > /dev/null <<'EOF'
       "required_review_thread_resolution": false}},
     {"type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": false,
-      "required_status_checks": [{"context": "kraken / lint-test"}, {"context": "kraken / build-push"}]}}
+      "required_status_checks": [
+        {"context": "kraken / lint-test"},
+        {"context": "kraken / build-push"},
+        {"context": "kraken / deploy-dev"}]}}
   ]
 }
 EOF
